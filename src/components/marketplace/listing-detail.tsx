@@ -2,7 +2,7 @@
 
 import Image from "next/image";
 import Link from "next/link";
-import { useState, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 import {
   ArrowLeft,
   ArrowLeftRight,
@@ -31,6 +31,7 @@ export function ListingDetail({ listing, isPreview = false }: ListingDetailProps
   const [reportMessage, setReportMessage] = useState("");
   const [reportError, setReportError] = useState("");
   const [isReporting, setIsReporting] = useState(false);
+  const [isOwner, setIsOwner] = useState(false);
   const photos = listing.image_urls;
   const isAccommodation = listing.category === "Accommodation";
   const contactNumber = isAccommodation ? listing.accommodation_contact_phone : listing.seller?.whatsapp_number;
@@ -46,6 +47,14 @@ export function ListingDetail({ listing, isPreview = false }: ListingDetailProps
     year: "numeric",
     timeZone: "UTC",
   }).format(new Date(listing.created_at));
+
+  useEffect(() => {
+    const supabase = getSupabaseBrowserClient();
+    if (!supabase) return;
+    supabase.auth.getUser().then(({ data }) => {
+      setIsOwner(Boolean(data.user && data.user.id === listing.seller_id));
+    });
+  }, [listing.seller_id]);
 
   function movePhoto(direction: -1 | 1) {
     setPhotoIndex((index) => (index + direction + photos.length) % photos.length);
@@ -149,6 +158,27 @@ export function ListingDetail({ listing, isPreview = false }: ListingDetailProps
             </dl>
           )}
 
+          {(listing.subcategory || Object.keys(listing.specifications ?? {}).length > 0) && (
+            <dl className="mt-6 grid grid-cols-2 gap-x-4 gap-y-3 border-y border-[#d9d9ce] py-5 text-sm">
+              {listing.subcategory && (
+                <div>
+                  <dt className="text-xs font-semibold text-[#747b72]">Subcategory</dt>
+                  <dd className="mt-1 font-semibold text-[#27372d]">{listing.subcategory}</dd>
+                </div>
+              )}
+              {Object.entries(listing.specifications ?? {}).map(([key, value]) => (
+                value !== null && value !== undefined && String(value).trim() !== "" ? (
+                  <div key={key}>
+                    <dt className="text-xs font-semibold text-[#747b72]">
+                      {key.replaceAll("_", " ").replace(/\b\w/g, (letter) => letter.toUpperCase())}
+                    </dt>
+                    <dd className="mt-1 font-semibold text-[#27372d]">{String(value)}</dd>
+                  </div>
+                ) : null
+              ))}
+            </dl>
+          )}
+
           <div className="mt-7">
             <h2 className="text-sm font-bold text-[#2d3931]">{isAccommodation ? "About this property" : "About this item"}</h2>
             <p className="mt-2 whitespace-pre-line text-sm leading-7 text-[#616b62]">{listing.description}</p>
@@ -170,6 +200,11 @@ export function ListingDetail({ listing, isPreview = false }: ListingDetailProps
           </div>
 
           {reportMessage && <p role="status" className="mt-4 flex items-center gap-2 text-sm text-[#426148]"><Check aria-hidden="true" className="h-4 w-4" />{reportMessage}</p>}
+          {isOwner && !isPreview && (
+            <Link href={`/listings/${listing.id}/edit`} className="mt-5 inline-flex min-h-10 w-fit items-center border border-[#bfc7b9] px-4 text-xs font-bold text-[#426148] hover:bg-[#edf1e8]">
+              Edit listing
+            </Link>
+          )}
           {!isPreview && <button type="button" onClick={() => { setReportOpen(true); setReportError(""); }} className="mt-5 inline-flex min-h-10 w-fit items-center gap-2 text-xs font-semibold text-[#70776e] underline decoration-[#b8bcb2] underline-offset-4 hover:text-[#9c4531]">
             <Flag aria-hidden="true" className="h-4 w-4" />Report listing
           </button>}

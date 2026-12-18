@@ -14,7 +14,7 @@ import {
   UploadCloud,
   XCircle,
 } from "lucide-react";
-import { ACCOUNT_TYPES, CATEGORIES, CONDITIONS, formatPrice, formatWhatsAppNumber, type AccountType, type MarketplacePaymentSettings, type PlanDefinition, type PlanSubscription } from "@/lib/marketplace";
+import { ACCOUNT_TYPES, CATEGORIES, CATEGORY_SUBCATEGORIES, CONDITIONS, formatPrice, formatWhatsAppNumber, type AccountType, type MarketplacePaymentSettings, type PlanDefinition, type PlanSubscription } from "@/lib/marketplace";
 import { getSupabaseBrowserClient, getSupabaseErrorMessage } from "@/lib/supabase/client";
 import { isMissingContactVisibilityColumn, isMissingListingColumn, isMissingSupabaseTable } from "@/lib/supabase/schema-compat";
 
@@ -37,6 +37,9 @@ export function CreateListingForm({
   const [accountType, setAccountType] = useState<AccountType | "">("");
   const [whatsappNumber, setWhatsappNumber] = useState("");
   const [isContactPublic, setIsContactPublic] = useState(false);
+  const [selectedCategory, setSelectedCategory] = useState("");
+  const [selectedSubcategory, setSelectedSubcategory] = useState("");
+  const [specifications, setSpecifications] = useState<Record<string, string>>({});
   const [supportsContactVisibility, setSupportsContactVisibility] = useState(true);
   const [activeSubscriptions, setActiveSubscriptions] = useState<Array<Pick<PlanSubscription, "plan_key" | "plan_name" | "price_ghs" | "billing_period" | "listing_limit" | "benefits">>>([]);
   const availablePlans = plans ?? [];
@@ -198,9 +201,27 @@ export function CreateListingForm({
     const selectedAccountType = String(formData.get("accountType") ?? "") as AccountType;
     const title = String(formData.get("title") ?? "").trim();
     const category = String(formData.get("category") ?? "");
+    const subcategory = String(formData.get("subcategory") ?? "").trim();
     const price = Number(formData.get("price"));
     const condition = String(formData.get("condition") ?? "");
     const description = String(formData.get("description") ?? "").trim();
+    const subcategoryDefinitions = CATEGORY_SUBCATEGORIES[category] ?? [];
+    const subcategoryDefinition = subcategoryDefinitions.find((item) => item.name === subcategory);
+    if (subcategoryDefinitions.length && !subcategoryDefinition) {
+      setIsSubmitting(false);
+      setError("Choose a subcategory for the selected category.");
+      return;
+    }
+    const categorySpecifications: Record<string, string> = {};
+    for (const field of subcategoryDefinition?.fields ?? []) {
+      const value = String(formData.get(`spec_${field.key}`) ?? "").trim();
+      if (field.required && !value) {
+        setIsSubmitting(false);
+        setError(`${field.label} is required.`);
+        return;
+      }
+      if (value) categorySpecifications[field.key] = value;
+    }
     const sellerWhatsApp = whatsappNumber.trim();
     const uploadedPaths: string[] = [];
 
@@ -303,9 +324,7 @@ export function CreateListingForm({
       }
 
       setStatus("Saving your listing");
-      const { data, error: insertError } = await supabase
-        .from("listings")
-        .insert({
+      const listingPayload = {
           seller_id: userData.user.id,
           title,
           category,
@@ -313,15 +332,39 @@ export function CreateListingForm({
           condition,
           description,
           image_urls: imageUrls,
-        })
+          subcategory: subcategory || null,
+          specifications: categorySpecifications,
+        };
+      let { data, error: insertError } = await supabase
+        .from("listings")
+        .insert(listingPayload)
         .select("id")
         .single();
+      if (insertError && (
+        isMissingListingColumn(insertError, "subcategory")
+        || isMissingListingColumn(insertError, "specifications")
+      )) {
+        const { subcategory: _subcategory, specifications: _specifications, ...legacyPayload } = listingPayload;
+        void _subcategory;
+        void _specifications;
+        const legacyResult = await supabase
+          .from("listings")
+          .insert(legacyPayload)
+          .select("id")
+          .single();
+        data = legacyResult.data;
+        insertError = legacyResult.error;
+      }
       if (insertError) throw insertError;
+      if (!data) throw new Error("The listing was saved but its reference could not be returned.");
       setCreatedId(data.id);
       setStatus("");
       setPhotos([]);
       formElement.reset();
       setAccountType("");
+      setSelectedCategory("");
+      setSelectedSubcategory("");
+      setSpecifications({});
     } catch (submissionError) {
       if (uploadedPaths.length) {
         await supabase.storage.from("listing-images").remove(uploadedPaths);
@@ -423,7 +466,18 @@ export function CreateListingForm({
             <div className="grid gap-5 sm:grid-cols-2">
               <div>
                 <label htmlFor="category" className="mb-2 block text-sm font-semibold text-[#2d3931]">Category</label>
-                <select id="category" name="category" required defaultValue="" className="form-control">
+                <select
+                  id="category"
+                  name="category"
+                  required
+                  value={selectedCategory}
+                  onChange={(event) => {
+                    setSelectedCategory(event.target.value);
+                    setSelectedSubcategory("");
+                    setSpecifications({});
+                  }}
+                  className="form-control"
+                >
                   <option value="" disabled>Choose a category</option>
                   {CATEGORIES.map((category) => <option key={category}>{category}</option>)}
                 </select>
@@ -436,6 +490,67 @@ export function CreateListingForm({
                 </select>
               </div>
             </div>
+
+            {(CATEGORY_SUBCATEGORIES[selectedCategory]?.length ?? 0) > 0 && (
+              <div className="rounded-xl border border-[#dbe2d5] bg-[#f8f9f3] p-4 sm:p-5">
+                <h2 className="text-sm font-bold text-[#2d3931]">Category details</h2>
+                <div className="mt-4 grid gap-4 sm:grid-cols-2">
+                  <div className="sm:col-span-2">
+                    <label htmlFor="subcategory" className="mb-2 block text-sm font-semibold text-[#2d3931]">Subcategory</label>
+                    <select
+                      id="subcategory"
+                      name="subcategory"
+                      required
+                      value={selectedSubcategory}
+                      onChange={(event) => {
+                        setSelectedSubcategory(event.target.value);
+                        setSpecifications({});
+                      }}
+                      className="form-control"
+                    >
+                      <option value="" disabled>Choose a subcategory</option>
+                      {CATEGORY_SUBCATEGORIES[selectedCategory].map((item) => (
+                        <option key={item.name}>{item.name}</option>
+                      ))}
+                    </select>
+                  </div>
+
+                  {CATEGORY_SUBCATEGORIES[selectedCategory]
+                    .find((item) => item.name === selectedSubcategory)?.fields
+                    .map((field) => (
+                      <div key={field.key}>
+                        <label htmlFor={`spec_${field.key}`} className="mb-2 block text-sm font-semibold text-[#2d3931]">
+                          {field.label}{field.required ? " *" : ""}
+                        </label>
+                        {field.type === "select" ? (
+                          <select
+                            id={`spec_${field.key}`}
+                            name={`spec_${field.key}`}
+                            required={field.required}
+                            value={specifications[field.key] ?? ""}
+                            onChange={(event) => setSpecifications((current) => ({ ...current, [field.key]: event.target.value }))}
+                            className="form-control"
+                          >
+                            <option value="" disabled>Choose {field.label.toLowerCase()}</option>
+                            {field.options?.map((option) => <option key={option}>{option}</option>)}
+                          </select>
+                        ) : (
+                          <input
+                            id={`spec_${field.key}`}
+                            name={`spec_${field.key}`}
+                            type={field.type === "number" ? "number" : "text"}
+                            required={field.required}
+                            value={specifications[field.key] ?? ""}
+                            onChange={(event) => setSpecifications((current) => ({ ...current, [field.key]: event.target.value }))}
+                            placeholder={field.placeholder}
+                            className="form-control"
+                          />
+                        )}
+                      </div>
+                    ))}
+                </div>
+              </div>
+            )}
 
             <div>
               <label htmlFor="price" className="mb-2 block text-sm font-semibold text-[#2d3931]">Price</label>

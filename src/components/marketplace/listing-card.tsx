@@ -13,6 +13,10 @@ type ListingCardProps = {
 };
 
 export function ListingCard({ listing, sellerPhone, sellerArea, loading = "lazy" }: ListingCardProps) {
+  const specs = listing.specifications ?? {};
+  const previewSpecs = [specs.brand, specs.model, specs.storage_capacity ?? specs.storage, specs.size, specs.colour]
+    .filter((value): value is string | number => value !== undefined && value !== null && String(value).trim() !== "")
+    .slice(0, 2);
   const whatsappUrl = sellerPhone
     ? getWhatsAppUrl(
         sellerPhone,
@@ -37,8 +41,11 @@ export function ListingCard({ listing, sellerPhone, sellerArea, loading = "lazy"
         </div>
         <p className="mt-1 text-base font-extrabold text-[#15452e] sm:text-lg">{formatPrice(listing.price)}</p>
         <p className="mt-1 truncate text-[10px] text-[#72786f]">
-          {listing.category}{sellerArea ? ` · ${sellerArea}` : ""}
+          {listing.category}{listing.subcategory ? ` · ${listing.subcategory}` : ""}{sellerArea ? ` · ${sellerArea}` : ""}
         </p>
+        {previewSpecs.length > 0 && (
+          <p className="mt-1 truncate text-[10px] font-semibold text-[#426148]">{previewSpecs.join(" · ")}</p>
+        )}
       </div>
     </>
   );

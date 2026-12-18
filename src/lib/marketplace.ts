@@ -3,6 +3,7 @@ export const CATEGORIES = [
   "Fashion",
   "Hostel Gear",
   "Textbooks",
+  "Textbooks and Academic Materials",
   "Food and Drinks",
   "Beauty and Personal Care",
   "Accessories",
@@ -11,6 +12,161 @@ export const CATEGORIES = [
   "Accommodation",
   "Other",
 ] as const;
+
+export type SpecificationField = {
+  key: string;
+  label: string;
+  required?: boolean;
+  type?: "text" | "number" | "select";
+  options?: readonly string[];
+  placeholder?: string;
+};
+
+export type SubcategoryDefinition = {
+  name: string;
+  fields: SpecificationField[];
+};
+
+export type CategorySubcategories = Record<string, readonly SubcategoryDefinition[]>;
+
+export const CATEGORY_SUBCATEGORIES: CategorySubcategories = {
+  Electronics: [
+    { name: "Phones", fields: [
+      { key: "brand", label: "Brand", required: true, placeholder: "e.g. Samsung" },
+      { key: "model", label: "Model", required: true, placeholder: "e.g. Galaxy A54" },
+      { key: "generation", label: "Generation" },
+      { key: "operating_system", label: "Operating system", type: "select", options: ["Android", "iOS", "HarmonyOS", "Other"] },
+      { key: "os_version", label: "OS version" },
+      { key: "storage", label: "Storage", placeholder: "e.g. 128 GB" },
+      { key: "ram", label: "RAM", placeholder: "e.g. 8 GB" },
+      { key: "condition", label: "Condition", required: true, type: "select", options: ["New", "Like New", "Fair", "Refurbished"] },
+    ] },
+    { name: "Laptops", fields: [
+      { key: "brand", label: "Brand", required: true },
+      { key: "model", label: "Model", required: true },
+      { key: "generation", label: "Generation" },
+      { key: "processor", label: "Processor", required: true },
+      { key: "ram", label: "RAM", required: true },
+      { key: "storage_capacity", label: "Storage capacity", required: true },
+      { key: "storage_type", label: "Storage type", type: "select", options: ["HDD", "SSD", "SSD + HDD"] },
+      { key: "operating_system", label: "Operating system", type: "select", options: ["Windows", "macOS", "Linux", "ChromeOS", "Other"] },
+      { key: "os_version", label: "OS version" },
+      { key: "condition", label: "Condition", required: true, type: "select", options: ["New", "Like New", "Fair", "Refurbished"] },
+    ] },
+    { name: "Pendrives", fields: [
+      { key: "brand", label: "Brand", required: true },
+      { key: "storage_capacity", label: "Storage capacity", required: true, placeholder: "e.g. 64 GB" },
+      { key: "usb_interface", label: "USB interface", type: "select", options: ["USB 2.0", "USB 3.0", "USB-C", "Dual USB"] },
+      { key: "condition", label: "Condition", required: true, type: "select", options: ["New", "Like New", "Fair", "Refurbished"] },
+    ] },
+    { name: "Hard Drives / SSDs", fields: [
+      { key: "brand", label: "Brand", required: true },
+      { key: "storage_capacity", label: "Storage capacity", required: true },
+      { key: "drive_type", label: "Drive type", required: true, type: "select", options: ["HDD", "SSD", "External HDD", "External SSD"] },
+      { key: "interface", label: "Interface", type: "select", options: ["SATA", "NVMe", "USB 3.0", "USB-C", "Thunderbolt"] },
+      { key: "condition", label: "Condition", required: true, type: "select", options: ["New", "Like New", "Fair", "Refurbished"] },
+    ] },
+    { name: "Tablets", fields: [
+      { key: "brand", label: "Brand", required: true },
+      { key: "model", label: "Model", required: true },
+      { key: "operating_system", label: "Operating system", type: "select", options: ["Android", "iOS", "HarmonyOS", "Windows", "Other"] },
+      { key: "os_version", label: "OS version" },
+      { key: "storage", label: "Storage", required: true },
+      { key: "ram", label: "RAM" },
+      { key: "condition", label: "Condition", required: true, type: "select", options: ["New", "Like New", "Fair", "Refurbished"] },
+    ] },
+    { name: "Accessories", fields: [
+      { key: "accessory_type", label: "Accessory type", required: true },
+      { key: "brand", label: "Brand" },
+      { key: "compatible_devices", label: "Compatible devices", required: true },
+      { key: "condition", label: "Condition", required: true, type: "select", options: ["New", "Like New", "Fair", "Refurbished"] },
+    ] },
+  ],
+  Fashion: [
+    ...["Men's Clothing", "Women's Clothing", "Shoes", "Bags", "Watches", "Accessories"].map((name) => ({
+      name,
+      fields: [
+        { key: "brand", label: "Brand" },
+        { key: "size", label: "Size", required: true },
+        { key: "colour", label: "Colour", required: true },
+        { key: "material", label: "Material" },
+        { key: "intended_wearer", label: "Intended wearer", type: "select", options: ["Men", "Women", "Unisex", "Children"] },
+        { key: "condition", label: "Condition", required: true, type: "select", options: ["New", "Like New", "Fair", "Refurbished"] },
+      ] as SpecificationField[],
+    })),
+  ],
+  Textbooks: [
+    ...["Engineering", "Computer Science / IT", "Business", "General Studies", "Past Questions", "Study Notes"].map((name) => ({
+      name,
+      fields: [
+        { key: "title", label: "Title", required: true },
+        { key: "author", label: "Author" },
+        { key: "edition", label: "Edition" },
+        { key: "course_code", label: "Course code" },
+        { key: "programme", label: "Programme" },
+        { key: "academic_level", label: "Academic level", type: "select", options: ["Level 100", "Level 200", "Level 300", "Level 400", "Postgraduate"] },
+        { key: "condition", label: "Condition", required: true, type: "select", options: ["New", "Like New", "Fair", "Refurbished"] },
+        { key: "format", label: "Format", required: true, type: "select", options: ["Paperback", "Hardback", "Digital", "Photocopy", "Handwritten"] },
+      ] as SpecificationField[],
+    })),
+  ],
+  "Textbooks and Academic Materials": [
+    ...["Engineering", "Computer Science / IT", "Business", "General Studies", "Past Questions", "Study Notes"].map((name) => ({
+      name,
+      fields: [
+        { key: "title", label: "Title", required: true },
+        { key: "author", label: "Author" },
+        { key: "edition", label: "Edition" },
+        { key: "course_code", label: "Course code" },
+        { key: "programme", label: "Programme" },
+        { key: "academic_level", label: "Academic level", type: "select", options: ["Level 100", "Level 200", "Level 300", "Level 400", "Postgraduate"] },
+        { key: "condition", label: "Condition", required: true, type: "select", options: ["New", "Like New", "Fair", "Refurbished"] },
+        { key: "format", label: "Format", required: true, type: "select", options: ["Paperback", "Hardback", "Digital", "Photocopy", "Handwritten"] },
+      ] as SpecificationField[],
+    })),
+  ],
+  "Hostel Gear": [
+    ...["Furniture", "Appliances", "Kitchen Equipment", "Bedding", "Cleaning Items", "Storage"].map((name) => ({
+      name,
+      fields: [
+        { key: "product_name", label: "Product name", required: true },
+        { key: "brand", label: "Brand" },
+        { key: "dimensions", label: "Dimensions" },
+        { key: "colour", label: "Colour" },
+        { key: "condition", label: "Condition", required: true, type: "select", options: ["New", "Like New", "Fair", "Refurbished"] },
+        { key: "availability", label: "Availability", required: true, type: "select", options: ["Available", "In Stock", "Made to Order", "Unavailable"] },
+      ] as SpecificationField[],
+    })),
+  ],
+  "Food and Drinks": [
+    ...["Local Meals", "Snacks", "Drinks", "Fast Food", "Breakfast", "Desserts"].map((name) => ({
+      name,
+      fields: [
+        { key: "product_name", label: "Product name", required: true },
+        { key: "portion_size", label: "Portion size", required: true },
+        { key: "price", label: "Price" },
+        { key: "vendor", label: "Vendor", required: true },
+        { key: "pickup_location", label: "Pickup location", required: true },
+        { key: "availability", label: "Availability", required: true, type: "select", options: ["Available", "Pre-order", "Out of Stock"] },
+        { key: "ingredients", label: "Ingredients / allergens" },
+      ] as SpecificationField[],
+    })),
+  ],
+  Services: [
+    ...["Graphic Design", "Photography", "Tutoring", "Printing", "Technology and Computer Repairs", "Beauty Services"].map((name) => ({
+      name,
+      fields: [
+        { key: "service_name", label: "Service name", required: true },
+        { key: "provider", label: "Provider", required: true },
+        { key: "description", label: "Service description", required: true },
+        { key: "pricing", label: "Pricing", required: true },
+        { key: "location", label: "Location", required: true },
+        { key: "contact_information", label: "Contact information", required: true },
+        { key: "availability", label: "Availability", required: true, type: "select", options: ["Available", "By Appointment", "Weekdays", "Weekends", "Unavailable"] },
+      ] as SpecificationField[],
+    })),
+  ],
+};
 
 export const CONDITIONS = ["New", "Like New", "Fair", "Refurbished"] as const;
 
@@ -290,6 +446,8 @@ export type Listing = {
   amenities?: string[];
   accommodation_status?: "available" | "paused" | "unavailable" | "rented";
   accommodation_contact_phone?: string | null;
+  subcategory?: string | null;
+  specifications?: Record<string, string | number | boolean | null>;
 };
 
 export type AccommodationAdvertiserApplication = {

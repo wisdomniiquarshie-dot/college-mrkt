@@ -19,7 +19,7 @@ import {
 } from "lucide-react";
 import { useDeferredValue, useState, type FormEvent } from "react";
 import { ListingCard } from "@/components/marketplace/listing-card";
-import { CATEGORIES, type Category, type Listing } from "@/lib/marketplace";
+import { CATEGORIES, CATEGORY_SUBCATEGORIES, CONDITIONS, type Category, type Listing } from "@/lib/marketplace";
 
 type CampusFeedProps = {
   listings: Listing[];
@@ -33,6 +33,7 @@ const categoryIcons: Record<Category, LucideIcon> = {
   Fashion: Shirt,
   "Hostel Gear": House,
   Textbooks: BookOpen,
+  "Textbooks and Academic Materials": BookOpen,
   "Food and Drinks": Coffee,
   "Beauty and Personal Care": Sparkles,
   Accessories: ShoppingBag,
@@ -58,18 +59,36 @@ export function CampusFeed({
   const [campusArea, setCampusArea] = useState("All campuses");
   const [minimumPrice, setMinimumPrice] = useState("");
   const [maximumPrice, setMaximumPrice] = useState("");
+  const [subcategory, setSubcategory] = useState("All subcategories");
+  const [brand, setBrand] = useState("");
+  const [model, setModel] = useState("");
+  const [capacity, setCapacity] = useState("");
+  const [conditionFilter, setConditionFilter] = useState("All conditions");
   const [sortOrder, setSortOrder] = useState("newest");
   const deferredSearch = useDeferredValue(search.trim().toLowerCase());
   const campusAreas = [...new Set(Object.values(sellerAreas).filter(Boolean))]
     .sort((first, second) => first.localeCompare(second));
+  const subcategories = category === "All"
+    ? [...new Set(listings.map((listing) => listing.subcategory).filter((value): value is string => Boolean(value)))]
+    : [...new Set(CATEGORY_SUBCATEGORIES[category]?.map((item) => item.name) ?? [])];
 
   const visibleListings = listings
     .filter((listing) => {
-      const listingText = `${listing.title} ${listing.category} ${listing.description} ${sellerAreas[listing.seller_id] ?? ""}`.toLowerCase();
+      const specs = listing.specifications ?? {};
+      const specText = Object.values(specs).join(" ");
+      const listingText = `${listing.title} ${listing.category} ${listing.subcategory ?? ""} ${listing.description} ${specText} ${sellerAreas[listing.seller_id] ?? ""}`.toLowerCase();
       const price = Number(listing.price);
+      const normalizedBrand = brand.trim().toLowerCase();
+      const normalizedModel = model.trim().toLowerCase();
+      const normalizedCapacity = capacity.trim().toLowerCase();
       return (
         (!deferredSearch || listingText.includes(deferredSearch))
         && (category === "All" || listing.category === category)
+        && (subcategory === "All subcategories" || listing.subcategory === subcategory)
+        && (!normalizedBrand || Object.entries(specs).some(([key, value]) => key === "brand" && String(value).toLowerCase().includes(normalizedBrand)))
+        && (!normalizedModel || Object.entries(specs).some(([key, value]) => ["model", "title"].includes(key) && String(value).toLowerCase().includes(normalizedModel)))
+        && (!normalizedCapacity || Object.entries(specs).some(([key, value]) => ["storage", "storage_capacity", "size", "portion_size"].includes(key) && String(value).toLowerCase().includes(normalizedCapacity)))
+        && (conditionFilter === "All conditions" || listing.condition === conditionFilter)
         && (campusArea === "All campuses" || sellerAreas[listing.seller_id] === campusArea)
         && (!minimumPrice || price >= Number(minimumPrice))
         && (!maximumPrice || price <= Number(maximumPrice))
@@ -152,7 +171,7 @@ export function CampusFeed({
             type="button"
             className="store-category border border-[#e1ded4] transition"
             aria-pressed={category === "All"}
-            onClick={() => setCategory("All")}
+            onClick={() => { setCategory("All"); setSubcategory("All subcategories"); }}
           >
             <span className="store-category-icon"><ShoppingBag aria-hidden="true" size={19} /></span>
             <span>All items</span>
@@ -166,7 +185,7 @@ export function CampusFeed({
                 type="button"
                 className="store-category border border-[#e1ded4] transition"
                 aria-pressed={category === item}
-                onClick={() => setCategory(item)}
+                onClick={() => { setCategory(item); setSubcategory("All subcategories"); }}
               >
                 <span className="store-category-icon"><Icon aria-hidden="true" size={19} /></span>
                 <span>{item}</span>
@@ -197,6 +216,22 @@ export function CampusFeed({
           >
             <option>All campuses</option>
             {campusAreas.map((area) => <option key={area}>{area}</option>)}
+          </select>
+          <label className="sr-only" htmlFor="subcategory-filter">Subcategory</label>
+          <select id="subcategory-filter" className="form-control" value={subcategory} onChange={(event) => setSubcategory(event.target.value)}>
+            <option>All subcategories</option>
+            {subcategories.map((item) => <option key={item}>{item}</option>)}
+          </select>
+          <label className="sr-only" htmlFor="brand-filter">Brand</label>
+          <input id="brand-filter" className="form-control" placeholder="Brand" value={brand} onChange={(event) => setBrand(event.target.value)} />
+          <label className="sr-only" htmlFor="model-filter">Model or title</label>
+          <input id="model-filter" className="form-control" placeholder="Model" value={model} onChange={(event) => setModel(event.target.value)} />
+          <label className="sr-only" htmlFor="capacity-filter">Size or capacity</label>
+          <input id="capacity-filter" className="form-control" placeholder="Size / capacity" value={capacity} onChange={(event) => setCapacity(event.target.value)} />
+          <label className="sr-only" htmlFor="condition-filter">Condition</label>
+          <select id="condition-filter" className="form-control" value={conditionFilter} onChange={(event) => setConditionFilter(event.target.value)}>
+            <option>All conditions</option>
+            {CONDITIONS.map((item) => <option key={item}>{item}</option>)}
           </select>
           <label className="sr-only" htmlFor="minimum-price-filter">Minimum price in Ghana cedis</label>
           <input

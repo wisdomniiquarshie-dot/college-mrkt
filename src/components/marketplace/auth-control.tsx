@@ -20,7 +20,6 @@ export function AuthControl() {
   const [error, setError] = useState("");
   const [contactPublic, setContactPublic] = useState<boolean | null>(null);
   const [contactNotice, setContactNotice] = useState("");
-  const [firebaseSyncNotice, setFirebaseSyncNotice] = useState("");
   const [isUpdatingContact, setIsUpdatingContact] = useState(false);
   const userId = user?.id;
 
@@ -32,7 +31,6 @@ export function AuthControl() {
       setUser(session?.user ?? null);
       if (!session?.user) {
         setContactPublic(null);
-        setFirebaseSyncNotice("");
       }
       if (event === "PASSWORD_RECOVERY") {
         setMode("reset-password");
@@ -65,28 +63,6 @@ export function AuthControl() {
           return;
         }
         setContactPublic(data?.is_contact_public ?? false);
-      });
-
-    return () => {
-      isCurrent = false;
-    };
-  }, [userId]);
-
-  useEffect(() => {
-    if (!userId) return;
-
-    let isCurrent = true;
-    fetch("/api/firebase/sync-profile", { method: "POST" })
-      .then(async (response) => {
-        const result = await response.json() as { error?: string };
-        if (!response.ok) throw new Error(result.error || "Your student profile could not be synced to Firebase.");
-      })
-      .catch((syncError: unknown) => {
-        if (isCurrent) {
-          setFirebaseSyncNotice(syncError instanceof Error
-            ? syncError.message
-            : "Your student profile could not be synced to Firebase.");
-        }
       });
 
     return () => {
@@ -210,7 +186,6 @@ export function AuthControl() {
           <span className="hidden max-w-36 truncate text-xs font-semibold text-[#1d2e29] sm:block">{user.email}</span>
           {userId && contactPublic !== null && <button type="button" onClick={toggleContactVisibility} disabled={isUpdatingContact} aria-label={contactPublic ? "Make WhatsApp contact private" : "Make WhatsApp contact public"} aria-pressed={contactPublic} title={contactPublic ? "WhatsApp shown on public listings. Click to hide." : "WhatsApp hidden from public listings. Click to show."} className="grid h-10 w-10 place-items-center border border-[#d9b36b] text-[#0f564a] hover:bg-[#f2e6cf] disabled:opacity-60">{contactPublic ? <Eye aria-hidden="true" className="h-4 w-4" /> : <EyeOff aria-hidden="true" className="h-4 w-4" />}</button>}
           {contactNotice && <span role="alert" className="max-w-48 text-xs text-[#873e2d]">{contactNotice}</span>}
-          {firebaseSyncNotice && <span role="alert" className="max-w-52 text-xs text-[#873e2d]">{firebaseSyncNotice}</span>}
           <button type="button" onClick={signOut} aria-label="Sign out" title="Sign out" className="grid h-10 w-10 place-items-center border border-[#d9b36b] text-[#0f564a] hover:bg-[#f2e6cf]"><LogOut aria-hidden="true" className="h-4 w-4" /></button>
         </div>
       ) : (

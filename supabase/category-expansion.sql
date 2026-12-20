@@ -22,7 +22,7 @@ begin
       'Textbooks and Academic Materials', 'Food and Drinks',
       'Beauty and Personal Care', 'Accessories', 'Furniture',
       'Services', 'Accommodation', 'Other'
-    ));
+    )) not valid;
 
   if not exists (
     select 1
@@ -31,7 +31,7 @@ begin
       and conname = 'listings_specifications_object_check'
   ) then
     alter table public.listings add constraint listings_specifications_object_check
-      check (jsonb_typeof(specifications) = 'object');
+      check (jsonb_typeof(specifications) = 'object') not valid;
   end if;
 end;
 $$;

@@ -6,6 +6,7 @@ import { AccommodationManager } from "./accommodation-manager";
 import { hideListingAction, resolveReportAction } from "./actions";
 import type { MarketplacePaymentSettings } from "@/lib/marketplace";
 import { redirect } from "next/navigation";
+import { FirebaseStudentSyncButton } from "@/components/marketplace/firebase-student-sync-button";
 
 async function getAdminDashboard() {
   const admin = await getMarketplaceAdminSession();
@@ -132,6 +133,8 @@ export default async function AdminPage({
           The requested admin action could not be completed ({query.error}). Check that the required Supabase tables and policies from supabase/schema.sql are installed.
         </p>
       )}
+
+      <FirebaseStudentSyncButton />
 
       {!dashboard.planSchemaReady && (
         <p role="alert" className="mt-6 border border-[#e7b7aa] bg-[#fff0eb] p-4 text-sm text-[#873e2d]">

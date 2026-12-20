@@ -17,6 +17,7 @@ import {
   XCircle,
 } from "lucide-react";
 import {
+  CATEGORY_SUBCATEGORIES,
   formatPrice,
   getWhatsAppUrl,
   type ListingWithSeller,
@@ -33,6 +34,8 @@ export function ListingDetail({ listing, isPreview = false }: ListingDetailProps
   const [isReporting, setIsReporting] = useState(false);
   const [isOwner, setIsOwner] = useState(false);
   const photos = listing.image_urls;
+  const specificationFields = CATEGORY_SUBCATEGORIES[listing.category]
+    ?.find((subcategory) => subcategory.name === listing.subcategory)?.fields ?? [];
   const isAccommodation = listing.category === "Accommodation";
   const contactNumber = isAccommodation ? listing.accommodation_contact_phone : listing.seller?.whatsapp_number;
   const whatsappUrl = contactNumber
@@ -170,7 +173,8 @@ export function ListingDetail({ listing, isPreview = false }: ListingDetailProps
                 value !== null && value !== undefined && String(value).trim() !== "" ? (
                   <div key={key}>
                     <dt className="text-xs font-semibold text-[#747b72]">
-                      {key.replaceAll("_", " ").replace(/\b\w/g, (letter) => letter.toUpperCase())}
+                      {specificationFields.find((field) => field.key === key)?.label
+                        ?? key.replaceAll("_", " ").replace(/\b\w/g, (letter) => letter.toUpperCase())}
                     </dt>
                     <dd className="mt-1 font-semibold text-[#27372d]">{String(value)}</dd>
                   </div>

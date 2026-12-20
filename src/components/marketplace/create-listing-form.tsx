@@ -14,7 +14,7 @@ import {
   UploadCloud,
   XCircle,
 } from "lucide-react";
-import { ACCOUNT_TYPES, CATEGORIES, CATEGORY_SUBCATEGORIES, CONDITIONS, formatPrice, formatWhatsAppNumber, type AccountType, type MarketplacePaymentSettings, type PlanDefinition, type PlanSubscription } from "@/lib/marketplace";
+import { ACCOUNT_TYPES, CATEGORIES, CATEGORY_SUBCATEGORIES, CONDITIONS, formatPrice, formatWhatsAppNumber, validateCategorySpecifications, type AccountType, type MarketplacePaymentSettings, type PlanDefinition, type PlanSubscription } from "@/lib/marketplace";
 import { getSupabaseBrowserClient, getSupabaseErrorMessage } from "@/lib/supabase/client";
 import { isMissingContactVisibilityColumn, isMissingListingColumn, isMissingSupabaseTable } from "@/lib/supabase/schema-compat";
 
@@ -39,6 +39,7 @@ export function CreateListingForm({
   const [isContactPublic, setIsContactPublic] = useState(false);
   const [selectedCategory, setSelectedCategory] = useState("");
   const [selectedSubcategory, setSelectedSubcategory] = useState("");
+  const [condition, setCondition] = useState("");
   const [specifications, setSpecifications] = useState<Record<string, string>>({});
   const [supportsContactVisibility, setSupportsContactVisibility] = useState(true);
   const [activeSubscriptions, setActiveSubscriptions] = useState<Array<Pick<PlanSubscription, "plan_key" | "plan_name" | "price_ghs" | "billing_period" | "listing_limit" | "benefits">>>([]);
@@ -69,17 +70,18 @@ export function CreateListingForm({
     if (!client) return;
 
     async function loadSellerStatus() {
-      const { data: userData, error: userError } = await client!.auth.getUser();
-      if (userError) {
-        setError(getSupabaseErrorMessage(userError, "Your account could not be loaded."));
+      const { data: sessionData, error: sessionError } = await client!.auth.getSession();
+      if (sessionError) {
+        setError(getSupabaseErrorMessage(sessionError, "Your account could not be loaded."));
         return;
       }
-      if (!userData.user) return;
+      const userId = sessionData.session?.user.id;
+      if (!userId) return;
 
       const { data: profile, error: profileError } = await client!
         .from("seller_profiles")
         .select("whatsapp_number, is_contact_public")
-        .eq("id", userData.user.id)
+        .eq("id", userId)
         .maybeSingle();
       if (profileError) {
         if (!isMissingContactVisibilityColumn(profileError)) {
@@ -91,7 +93,7 @@ export function CreateListingForm({
         const { data: basicProfile, error: basicProfileError } = await client!
           .from("seller_profiles")
           .select("whatsapp_number")
-          .eq("id", userData.user.id)
+          .eq("id", userId)
           .maybeSingle();
         if (basicProfileError) {
           setError(getSupabaseErrorMessage(basicProfileError, "Your seller profile could not be loaded."));
@@ -114,7 +116,7 @@ export function CreateListingForm({
       const { data: subscriptions, error: subscriptionsError } = await client!
         .from("plan_subscriptions")
         .select("plan_key, plan_name, price_ghs, billing_period, listing_limit, benefits")
-        .eq("user_id", userData.user.id)
+        .eq("user_id", userId)
         .eq("status", "active")
         .lte("starts_at", now)
         .gt("expires_at", now)
@@ -133,7 +135,7 @@ export function CreateListingForm({
       let countResult = await client!
         .from("listings")
         .select("id", { count: "exact", head: true })
-        .eq("seller_id", userData.user.id)
+        .eq("seller_id", userId)
         .eq("status", "active")
         .eq("is_available", true);
       let { count, error: countError } = countResult;
@@ -144,7 +146,7 @@ export function CreateListingForm({
         countResult = await client!
           .from("listings")
           .select("id", { count: "exact", head: true })
-          .eq("seller_id", userData.user.id);
+          .eq("seller_id", userId);
         count = countResult.count;
         countError = countResult.error;
       }
@@ -203,25 +205,37 @@ export function CreateListingForm({
     const category = String(formData.get("category") ?? "");
     const subcategory = String(formData.get("subcategory") ?? "").trim();
     const price = Number(formData.get("price"));
-    const condition = String(formData.get("condition") ?? "");
+    const selectedCondition = String(formData.get("condition") ?? "");
     const description = String(formData.get("description") ?? "").trim();
     const subcategoryDefinitions = CATEGORY_SUBCATEGORIES[category] ?? [];
     const subcategoryDefinition = subcategoryDefinitions.find((item) => item.name === subcategory);
-    if (subcategoryDefinitions.length && !subcategoryDefinition) {
+    if (!CATEGORIES.includes(category as (typeof CATEGORIES)[number])) {
       setIsSubmitting(false);
-      setError("Choose a subcategory for the selected category.");
+      setError("Choose a valid category.");
+      return;
+    }
+    if (!title || !description || !Number.isFinite(price) || price <= 0) {
+      setIsSubmitting(false);
+      setError("Enter a valid title, price and description.");
+      return;
+    }
+    if (!CONDITIONS.includes(selectedCondition as (typeof CONDITIONS)[number])) {
+      setIsSubmitting(false);
+      setError("Choose a valid condition.");
       return;
     }
     const categorySpecifications: Record<string, string> = {};
     for (const field of subcategoryDefinition?.fields ?? []) {
       const value = String(formData.get(`spec_${field.key}`) ?? "").trim();
-      if (field.required && !value) {
-        setIsSubmitting(false);
-        setError(`${field.label} is required.`);
-        return;
-      }
       if (value) categorySpecifications[field.key] = value;
     }
+    const specificationError = validateCategorySpecifications(category, subcategory, categorySpecifications);
+    if (specificationError) {
+      setIsSubmitting(false);
+      setError(specificationError);
+      return;
+    }
+    const listingCondition = categorySpecifications.condition || selectedCondition;
     const sellerWhatsApp = whatsappNumber.trim();
     const uploadedPaths: string[] = [];
 
@@ -329,7 +343,7 @@ export function CreateListingForm({
           title,
           category,
           price,
-          condition,
+          condition: listingCondition,
           description,
           image_urls: imageUrls,
           subcategory: subcategory || null,
@@ -344,6 +358,9 @@ export function CreateListingForm({
         isMissingListingColumn(insertError, "subcategory")
         || isMissingListingColumn(insertError, "specifications")
       )) {
+        if (subcategoryDefinition) {
+          throw new Error("Category details could not be saved because the Supabase migration is missing. Run supabase/category-expansion.sql in the project's SQL Editor, then try again.");
+        }
         const { subcategory: _subcategory, specifications: _specifications, ...legacyPayload } = listingPayload;
         void _subcategory;
         void _specifications;
@@ -364,6 +381,7 @@ export function CreateListingForm({
       setAccountType("");
       setSelectedCategory("");
       setSelectedSubcategory("");
+      setCondition("");
       setSpecifications({});
     } catch (submissionError) {
       if (uploadedPaths.length) {
@@ -474,7 +492,7 @@ export function CreateListingForm({
                   onChange={(event) => {
                     setSelectedCategory(event.target.value);
                     setSelectedSubcategory("");
-                    setSpecifications({});
+                    setSpecifications(condition ? { condition } : {});
                   }}
                   className="form-control"
                 >
@@ -484,7 +502,17 @@ export function CreateListingForm({
               </div>
               <div>
                 <label htmlFor="condition" className="mb-2 block text-sm font-semibold text-[#2d3931]">Condition</label>
-                <select id="condition" name="condition" required defaultValue="" className="form-control">
+                <select
+                  id="condition"
+                  name="condition"
+                  required
+                  value={condition}
+                  onChange={(event) => {
+                    setCondition(event.target.value);
+                    setSpecifications((current) => ({ ...current, condition: event.target.value }));
+                  }}
+                  className="form-control"
+                >
                   <option value="" disabled>Choose condition</option>
                   {CONDITIONS.map((condition) => <option key={condition}>{condition}</option>)}
                 </select>
@@ -504,7 +532,7 @@ export function CreateListingForm({
                       value={selectedSubcategory}
                       onChange={(event) => {
                         setSelectedSubcategory(event.target.value);
-                        setSpecifications({});
+                        setSpecifications(condition ? { condition } : {});
                       }}
                       className="form-control"
                     >
@@ -527,13 +555,28 @@ export function CreateListingForm({
                             id={`spec_${field.key}`}
                             name={`spec_${field.key}`}
                             required={field.required}
-                            value={specifications[field.key] ?? ""}
-                            onChange={(event) => setSpecifications((current) => ({ ...current, [field.key]: event.target.value }))}
+                            value={field.key === "condition" ? condition : specifications[field.key] ?? ""}
+                            onChange={(event) => {
+                              if (field.key === "condition") setCondition(event.target.value);
+                              setSpecifications((current) => ({ ...current, [field.key]: event.target.value }));
+                            }}
                             className="form-control"
                           >
                             <option value="" disabled>Choose {field.label.toLowerCase()}</option>
                             {field.options?.map((option) => <option key={option}>{option}</option>)}
                           </select>
+                        ) : field.type === "textarea" ? (
+                          <textarea
+                            id={`spec_${field.key}`}
+                            name={`spec_${field.key}`}
+                            required={field.required}
+                            value={specifications[field.key] ?? ""}
+                            onChange={(event) => setSpecifications((current) => ({ ...current, [field.key]: event.target.value }))}
+                            placeholder={field.placeholder}
+                            maxLength={800}
+                            rows={3}
+                            className="form-control resize-y py-3"
+                          />
                         ) : (
                           <input
                             id={`spec_${field.key}`}

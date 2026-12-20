@@ -62,14 +62,14 @@ begin
       'Textbooks and Academic Materials', 'Food and Drinks',
       'Beauty and Personal Care', 'Accessories', 'Furniture',
       'Services', 'Accommodation', 'Other'
-    ));
+    )) not valid;
   if not exists (
     select 1 from pg_constraint
     where conrelid = 'public.listings'::regclass
       and conname = 'listings_specifications_object_check'
   ) then
     alter table public.listings add constraint listings_specifications_object_check
-      check (jsonb_typeof(specifications) = 'object');
+      check (jsonb_typeof(specifications) = 'object') not valid;
   end if;
 end;
 $$;
@@ -853,6 +853,9 @@ create policy "Admins moderate accommodation listings" on public.listings
       where sp.id = auth.uid() and sp.role in ('admin', 'moderator')
     )
   );
+
+grant select on table public.listings to anon, authenticated;
+grant insert, update, delete on table public.listings to authenticated;
 
 drop policy if exists "Authenticated students submit reports" on public.listing_reports;
 create policy "Authenticated students submit reports" on public.listing_reports

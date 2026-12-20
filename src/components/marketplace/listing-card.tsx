@@ -14,7 +14,20 @@ type ListingCardProps = {
 
 export function ListingCard({ listing, sellerPhone, sellerArea, loading = "lazy" }: ListingCardProps) {
   const specs = listing.specifications ?? {};
-  const previewSpecs = [specs.brand, specs.model, specs.storage_capacity ?? specs.storage, specs.size, specs.colour]
+  const previewKeys = listing.category === "Electronics"
+    ? ["brand", "model", "storage_capacity", "storage", "ram", "processor"]
+    : listing.category === "Fashion"
+      ? ["brand", "size", "colour", "intended_wearer"]
+      : listing.category === "Textbooks" || listing.category === "Textbooks and Academic Materials"
+        ? ["author", "edition", "course_code", "academic_level", "format"]
+        : listing.category === "Hostel Gear"
+          ? ["brand", "dimensions", "colour", "availability"]
+          : listing.category === "Food and Drinks"
+            ? ["portion_size", "vendor", "availability"]
+            : listing.category === "Services"
+              ? ["provider", "pricing", "availability"]
+              : ["brand", "model", "size", "colour"];
+  const previewSpecs = previewKeys.map((key) => specs[key])
     .filter((value): value is string | number => value !== undefined && value !== null && String(value).trim() !== "")
     .slice(0, 2);
   const whatsappUrl = sellerPhone

@@ -17,7 +17,7 @@ export type SpecificationField = {
   key: string;
   label: string;
   required?: boolean;
-  type?: "text" | "number" | "select";
+  type?: "text" | "textarea" | "number" | "select";
   options?: readonly string[];
   placeholder?: string;
 };
@@ -86,7 +86,7 @@ export const CATEGORY_SUBCATEGORIES: CategorySubcategories = {
     ...["Men's Clothing", "Women's Clothing", "Shoes", "Bags", "Watches", "Accessories"].map((name) => ({
       name,
       fields: [
-        { key: "brand", label: "Brand" },
+        { key: "brand", label: "Brand", required: false },
         { key: "size", label: "Size", required: true },
         { key: "colour", label: "Colour", required: true },
         { key: "material", label: "Material" },
@@ -95,7 +95,7 @@ export const CATEGORY_SUBCATEGORIES: CategorySubcategories = {
       ] as SpecificationField[],
     })),
   ],
-  Textbooks: [
+  "Textbooks": [
     ...["Engineering", "Computer Science / IT", "Business", "General Studies", "Past Questions", "Study Notes"].map((name) => ({
       name,
       fields: [
@@ -144,7 +144,6 @@ export const CATEGORY_SUBCATEGORIES: CategorySubcategories = {
       fields: [
         { key: "product_name", label: "Product name", required: true },
         { key: "portion_size", label: "Portion size", required: true },
-        { key: "price", label: "Price" },
         { key: "vendor", label: "Vendor", required: true },
         { key: "pickup_location", label: "Pickup location", required: true },
         { key: "availability", label: "Availability", required: true, type: "select", options: ["Available", "Pre-order", "Out of Stock"] },
@@ -158,7 +157,7 @@ export const CATEGORY_SUBCATEGORIES: CategorySubcategories = {
       fields: [
         { key: "service_name", label: "Service name", required: true },
         { key: "provider", label: "Provider", required: true },
-        { key: "description", label: "Service description", required: true },
+        { key: "description", label: "Service description", required: true, type: "textarea" },
         { key: "pricing", label: "Pricing", required: true },
         { key: "location", label: "Location", required: true },
         { key: "contact_information", label: "Contact information", required: true },
@@ -173,6 +172,28 @@ export const CONDITIONS = ["New", "Like New", "Fair", "Refurbished"] as const;
 export type Category = (typeof CATEGORIES)[number];
 export type ItemCondition = (typeof CONDITIONS)[number];
 
+export function validateCategorySpecifications(
+  category: string,
+  subcategory: string,
+  specifications: Record<string, string>,
+): string | null {
+  const subcategories = CATEGORY_SUBCATEGORIES[category] ?? [];
+  const definition = subcategories.find((item) => item.name === subcategory);
+
+  if (subcategories.length > 0 && !definition) {
+    return "Choose a subcategory for the selected category.";
+  }
+
+  for (const field of definition?.fields ?? []) {
+    const value = specifications[field.key]?.trim() ?? "";
+    if (field.required && !value) return `${field.label} is required.`;
+    if (field.type === "select" && value && !field.options?.includes(value)) {
+      return `Choose a valid ${field.label.toLowerCase()}.`;
+    }
+  }
+
+  return null;
+}
 export const ACCOUNT_TYPES = [
   { value: "student_seller", label: "Average student" },
   { value: "student_business", label: "Student business owner" },

@@ -26,7 +26,17 @@ This project uses [`next/font`](https://nextjs.org/docs/app/building-your-applic
 
 Run the updated [`supabase/schema.sql`](supabase/schema.sql) in the Supabase SQL Editor. It creates the listings, seller profiles, reports, storage bucket, row-level security policies, and a profile trigger for new accounts; it also sets all plan prices to GH₵0 and grants the admin role only to `wisdomniiquarshie@gmail.com`. Enable email/password sign-in in Supabase Auth. If email confirmation is enabled, new users need to confirm their address before they can post or report. Use only the anon/public key in the `NEXT_PUBLIC_` variable.
 
+For an existing marketplace database, run [`supabase/category-expansion.sql`](supabase/category-expansion.sql) in the SQL Editor for the intended Supabase project. This repeatable migration adds listing subcategories and JSON specifications without deleting or rewriting existing listings, and leaves the existing row-level security policies in place. Apply it before creating or editing listings that use category details.
+
 To set up or repair account profiles without rerunning the full marketplace schema, run [`03_setup_student_accounts.sql`](03_setup_student_accounts.sql) in the Supabase SQL Editor. Supabase Auth stores email addresses and securely hashed passwords; `seller_profiles` stores student profile details such as name, campus, WhatsApp number, and seller type. This script also creates profiles for existing Auth users and automatically creates one for new sign-ups.
+
+## Firebase student records
+
+Student sign-in remains in Supabase. To mirror records into Firebase, add `FIREBASE_SERVICE_ACCOUNT_JSON` and `SUPABASE_SERVICE_ROLE_KEY` as server-only environment variables locally and in Vercel. Use the Firebase service-account JSON from the intended Firebase project and the Supabase service-role key from the same Supabase project as the public URL above. Never put either secret in a `NEXT_PUBLIC_` variable, source control, or a browser client.
+
+After configuring the variables, a signed-in student is synced to the Firestore `students` collection on sign-in. An administrator can use **Sync existing student accounts** on `/admin` to sync existing student records in batches. Each document is keyed by the Supabase user ID and contains email, name, campus area, account type, account creation time, last sign-in time, and sync time. Passwords and WhatsApp numbers are never copied. Passwords remain securely managed by Supabase Auth; students must continue using their existing sign-in.
+
+The Firebase Admin SDK writes from the server only and bypasses Firestore Security Rules, so keep direct client access to the `students` collection denied unless a separate, reviewed access policy is required.
 
 If publishing a listing reports that `public.plan_subscriptions` is missing from the schema cache, run [`04_setup_plan_subscriptions.sql`](04_setup_plan_subscriptions.sql) in the same Supabase project's SQL Editor, then refresh the page. It creates the subscription table, index, and row-level security policies. Until then, free plans can still publish; paid plans remain blocked until subscription records are available.
 

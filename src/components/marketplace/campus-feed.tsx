@@ -63,6 +63,7 @@ export function CampusFeed({
   const [brand, setBrand] = useState("");
   const [model, setModel] = useState("");
   const [capacity, setCapacity] = useState("");
+  const [specification, setSpecification] = useState("");
   const [conditionFilter, setConditionFilter] = useState("All conditions");
   const [sortOrder, setSortOrder] = useState("newest");
   const deferredSearch = useDeferredValue(search.trim().toLowerCase());
@@ -70,17 +71,18 @@ export function CampusFeed({
     .sort((first, second) => first.localeCompare(second));
   const subcategories = category === "All"
     ? [...new Set(listings.map((listing) => listing.subcategory).filter((value): value is string => Boolean(value)))]
-    : [...new Set(CATEGORY_SUBCATEGORIES[category]?.map((item) => item.name) ?? [])];
+    : [...new Set((CATEGORY_SUBCATEGORIES[category]?.map((item) => item.name) ?? []))]
 
   const visibleListings = listings
     .filter((listing) => {
       const specs = listing.specifications ?? {};
-      const specText = Object.values(specs).join(" ");
+      const specText = Object.entries(specs).map(([key, value]) => `${key} ${value}`).join(" ");
       const listingText = `${listing.title} ${listing.category} ${listing.subcategory ?? ""} ${listing.description} ${specText} ${sellerAreas[listing.seller_id] ?? ""}`.toLowerCase();
       const price = Number(listing.price);
       const normalizedBrand = brand.trim().toLowerCase();
       const normalizedModel = model.trim().toLowerCase();
       const normalizedCapacity = capacity.trim().toLowerCase();
+      const normalizedSpecification = specification.trim().toLowerCase();
       return (
         (!deferredSearch || listingText.includes(deferredSearch))
         && (category === "All" || listing.category === category)
@@ -88,6 +90,7 @@ export function CampusFeed({
         && (!normalizedBrand || Object.entries(specs).some(([key, value]) => key === "brand" && String(value).toLowerCase().includes(normalizedBrand)))
         && (!normalizedModel || Object.entries(specs).some(([key, value]) => ["model", "title"].includes(key) && String(value).toLowerCase().includes(normalizedModel)))
         && (!normalizedCapacity || Object.entries(specs).some(([key, value]) => ["storage", "storage_capacity", "size", "portion_size"].includes(key) && String(value).toLowerCase().includes(normalizedCapacity)))
+        && (!normalizedSpecification || specText.toLowerCase().includes(normalizedSpecification))
         && (conditionFilter === "All conditions" || listing.condition === conditionFilter)
         && (campusArea === "All campuses" || sellerAreas[listing.seller_id] === campusArea)
         && (!minimumPrice || price >= Number(minimumPrice))
@@ -203,7 +206,6 @@ export function CampusFeed({
             <h2 id="listings-title">Browse student finds</h2>
             <p className="store-subtitle">Connect with sellers and arrange a safe campus handoff.</p>
           </div>
-          <Link href="/listings/new" className="store-sell-link"><Tag aria-hidden="true" size={14} /> Sell an item</Link>
         </div>
 
         <div className="store-filter-bar" aria-label="Filter listings">
@@ -228,6 +230,8 @@ export function CampusFeed({
           <input id="model-filter" className="form-control" placeholder="Model" value={model} onChange={(event) => setModel(event.target.value)} />
           <label className="sr-only" htmlFor="capacity-filter">Size or capacity</label>
           <input id="capacity-filter" className="form-control" placeholder="Size / capacity" value={capacity} onChange={(event) => setCapacity(event.target.value)} />
+          <label className="sr-only" htmlFor="specification-filter">Other specifications</label>
+          <input id="specification-filter" className="form-control" placeholder="Other specifications" value={specification} onChange={(event) => setSpecification(event.target.value)} />
           <label className="sr-only" htmlFor="condition-filter">Condition</label>
           <select id="condition-filter" className="form-control" value={conditionFilter} onChange={(event) => setConditionFilter(event.target.value)}>
             <option>All conditions</option>
@@ -267,7 +271,7 @@ export function CampusFeed({
         </div>
 
         <div className="store-section-heading mt-5">
-          <h2 className="!mt-0 !font-sans !text-base !font-bold">
+          <h2 className="store-listings-title">
             {category === "All" ? "All campus listings" : category}
           </h2>
           <span>{visibleListings.length} {visibleListings.length === 1 ? "item" : "items"}</span>
@@ -303,6 +307,13 @@ export function CampusFeed({
                   setCampusArea("All campuses");
                   setMinimumPrice("");
                   setMaximumPrice("");
+                  setSubcategory("All subcategories");
+                  setBrand("");
+                  setModel("");
+                  setCapacity("");
+                  setSpecification("");
+                  setConditionFilter("All conditions");
+                  setSortOrder("newest");
                 }}
               >
                 Clear filters

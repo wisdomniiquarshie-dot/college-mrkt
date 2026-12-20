@@ -3,12 +3,14 @@
 import Link from "next/link";
 import { useState, type FormEvent } from "react";
 import { ArrowLeft, CheckCircle2, LoaderCircle, XCircle } from "lucide-react";
-import { CATEGORIES, CATEGORY_SUBCATEGORIES, CONDITIONS, type Listing } from "@/lib/marketplace";
+import { CATEGORIES, CATEGORY_SUBCATEGORIES, CONDITIONS, validateCategorySpecifications, type Listing } from "@/lib/marketplace";
 import { getSupabaseBrowserClient, getSupabaseErrorMessage } from "@/lib/supabase/client";
+import { isMissingListingColumn } from "@/lib/supabase/schema-compat";
 
 export function EditListingForm({ listing }: { listing: Listing }) {
   const [category, setCategory] = useState(listing.category);
   const [subcategory, setSubcategory] = useState(listing.subcategory ?? "");
+  const [condition, setCondition] = useState(listing.condition);
   const [specifications, setSpecifications] = useState<Record<string, string>>(
     Object.fromEntries(
       Object.entries(listing.specifications ?? {}).map(([key, value]) => [key, String(value ?? "")]),
@@ -32,14 +34,16 @@ export function EditListingForm({ listing }: { listing: Listing }) {
     const subcategoryDefinition = CATEGORY_SUBCATEGORIES[nextCategory]?.find((item) => item.name === nextSubcategory);
 
     try {
-      if (CATEGORY_SUBCATEGORIES[nextCategory]?.length && !subcategoryDefinition) {
-        throw new Error("Choose a subcategory for the selected category.");
-      }
       for (const field of subcategoryDefinition?.fields ?? []) {
         const value = String(formData.get(`spec_${field.key}`) ?? "").trim();
-        if (field.required && !value) throw new Error(`${field.label} is required.`);
         if (value) nextSpecifications[field.key] = value;
       }
+
+      if (!CATEGORIES.includes(nextCategory as (typeof CATEGORIES)[number])) {
+        throw new Error("Choose a valid category.");
+      }
+      const specificationError = validateCategorySpecifications(nextCategory, nextSubcategory, nextSpecifications);
+      if (specificationError) throw new Error(specificationError);
 
       const supabase = getSupabaseBrowserClient();
       if (!supabase) throw new Error("Supabase is not configured.");
@@ -48,10 +52,14 @@ export function EditListingForm({ listing }: { listing: Listing }) {
 
       const nextTitle = String(formData.get("title") ?? "").trim();
       const nextPrice = Number(formData.get("price"));
-      const nextCondition = String(formData.get("condition") ?? "");
+      const selectedCondition = String(formData.get("condition") ?? "");
+      const nextCondition = nextSpecifications.condition || selectedCondition;
       const nextDescription = String(formData.get("description") ?? "").trim();
       if (!nextTitle || !nextDescription || !Number.isFinite(nextPrice) || nextPrice <= 0) {
         throw new Error("Enter a valid title, price and description.");
+      }
+      if (!CONDITIONS.includes(nextCondition as (typeof CONDITIONS)[number])) {
+        throw new Error("Choose a valid condition.");
       }
 
       const listingPayload = {
@@ -74,12 +82,13 @@ export function EditListingForm({ listing }: { listing: Listing }) {
       if (
         result.error
         && (
-          result.error.message?.toLowerCase().includes("subcategory")
-          || result.error.message?.toLowerCase().includes("specifications")
-          || result.error.code === "42703"
-          || result.error.code === "PGRST204"
+          isMissingListingColumn(result.error, "subcategory")
+          || isMissingListingColumn(result.error, "specifications")
         )
       ) {
+        if (subcategoryDefinition) {
+          throw new Error("Category details could not be saved because the Supabase migration is missing. Run supabase/category-expansion.sql in the project's SQL Editor, then try again.");
+        }
         const { subcategory: _subcategory, specifications: _specifications, ...legacyPayload } = listingPayload;
         void _subcategory;
         void _specifications;
@@ -120,7 +129,17 @@ export function EditListingForm({ listing }: { listing: Listing }) {
           </div>
           <div>
             <label htmlFor="edit-condition" className="mb-2 block text-sm font-semibold">Condition</label>
-            <select id="edit-condition" name="condition" required defaultValue={listing.condition} className="form-control">
+            <select
+              id="edit-condition"
+              name="condition"
+              required
+              value={condition}
+              onChange={(event) => {
+                setCondition(event.target.value);
+                setSpecifications((current) => ({ ...current, condition: event.target.value }));
+              }}
+              className="form-control"
+            >
               {CONDITIONS.map((item) => <option key={item}>{item}</option>)}
             </select>
           </div>
@@ -139,10 +158,12 @@ export function EditListingForm({ listing }: { listing: Listing }) {
                 <div key={field.key}>
                   <label htmlFor={`edit_spec_${field.key}`} className="mb-2 block text-sm font-semibold">{field.label}{field.required ? " *" : ""}</label>
                   {field.type === "select" ? (
-                    <select id={`edit_spec_${field.key}`} name={`spec_${field.key}`} required={field.required} value={specifications[field.key] ?? ""} onChange={(event) => setSpecifications((current) => ({ ...current, [field.key]: event.target.value }))} className="form-control">
+                    <select id={`edit_spec_${field.key}`} name={`spec_${field.key}`} required={field.required} value={field.key === "condition" ? condition : specifications[field.key] ?? ""} onChange={(event) => { if (field.key === "condition") setCondition(event.target.value); setSpecifications((current) => ({ ...current, [field.key]: event.target.value })); }} className="form-control">
                       <option value="">Choose {field.label.toLowerCase()}</option>
                       {field.options?.map((option) => <option key={option}>{option}</option>)}
                     </select>
+                  ) : field.type === "textarea" ? (
+                    <textarea id={`edit_spec_${field.key}`} name={`spec_${field.key}`} required={field.required} value={specifications[field.key] ?? ""} onChange={(event) => setSpecifications((current) => ({ ...current, [field.key]: event.target.value }))} maxLength={800} rows={3} className="form-control resize-y py-3" />
                   ) : (
                     <input id={`edit_spec_${field.key}`} name={`spec_${field.key}`} required={field.required} value={specifications[field.key] ?? ""} onChange={(event) => setSpecifications((current) => ({ ...current, [field.key]: event.target.value }))} className="form-control" />
                   )}

@@ -20,6 +20,7 @@ export function AuthControl() {
   const [error, setError] = useState("");
   const [contactPublic, setContactPublic] = useState<boolean | null>(null);
   const [contactNotice, setContactNotice] = useState("");
+  const [firebaseSyncNotice, setFirebaseSyncNotice] = useState("");
   const [isUpdatingContact, setIsUpdatingContact] = useState(false);
   const userId = user?.id;
 
@@ -29,7 +30,10 @@ export function AuthControl() {
     supabase.auth.getSession().then(({ data }) => setUser(data.session?.user ?? null));
     const { data: listener } = supabase.auth.onAuthStateChange((event, session) => {
       setUser(session?.user ?? null);
-      if (!session?.user) setContactPublic(null);
+      if (!session?.user) {
+        setContactPublic(null);
+        setFirebaseSyncNotice("");
+      }
       if (event === "PASSWORD_RECOVERY") {
         setMode("reset-password");
         setDialogOpen(true);
@@ -61,6 +65,28 @@ export function AuthControl() {
           return;
         }
         setContactPublic(data?.is_contact_public ?? false);
+      });
+
+    return () => {
+      isCurrent = false;
+    };
+  }, [userId]);
+
+  useEffect(() => {
+    if (!userId) return;
+
+    let isCurrent = true;
+    fetch("/api/firebase/sync-profile", { method: "POST" })
+      .then(async (response) => {
+        const result = await response.json() as { error?: string };
+        if (!response.ok) throw new Error(result.error || "Your student profile could not be synced to Firebase.");
+      })
+      .catch((syncError: unknown) => {
+        if (isCurrent) {
+          setFirebaseSyncNotice(syncError instanceof Error
+            ? syncError.message
+            : "Your student profile could not be synced to Firebase.");
+        }
       });
 
     return () => {
@@ -132,7 +158,7 @@ export function AuthControl() {
     } catch (authError) {
       const message = getSupabaseErrorMessage(authError, "Authentication failed. Please try again.");
       setError(mode === "sign-in" && /invalid login credentials/i.test(message)
-        ? "These credentials aren't recognized by this Supabase project. Accounts from another project aren't transferred; choose Sign up to create an account here."
+        ? "We couldn't sign you in. Check the email and password, or use Forgot password? below. If this account was created on College MRKT and still won't sign in after a password reset, ask the marketplace administrator to confirm the live site is connected to the correct Supabase project. Accounts don't transfer between projects."
         : message);
     } finally {
       setIsSubmitting(false);
@@ -184,6 +210,7 @@ export function AuthControl() {
           <span className="hidden max-w-36 truncate text-xs font-semibold text-[#1d2e29] sm:block">{user.email}</span>
           {userId && contactPublic !== null && <button type="button" onClick={toggleContactVisibility} disabled={isUpdatingContact} aria-label={contactPublic ? "Make WhatsApp contact private" : "Make WhatsApp contact public"} aria-pressed={contactPublic} title={contactPublic ? "WhatsApp shown on public listings. Click to hide." : "WhatsApp hidden from public listings. Click to show."} className="grid h-10 w-10 place-items-center border border-[#d9b36b] text-[#0f564a] hover:bg-[#f2e6cf] disabled:opacity-60">{contactPublic ? <Eye aria-hidden="true" className="h-4 w-4" /> : <EyeOff aria-hidden="true" className="h-4 w-4" />}</button>}
           {contactNotice && <span role="alert" className="max-w-48 text-xs text-[#873e2d]">{contactNotice}</span>}
+          {firebaseSyncNotice && <span role="alert" className="max-w-52 text-xs text-[#873e2d]">{firebaseSyncNotice}</span>}
           <button type="button" onClick={signOut} aria-label="Sign out" title="Sign out" className="grid h-10 w-10 place-items-center border border-[#d9b36b] text-[#0f564a] hover:bg-[#f2e6cf]"><LogOut aria-hidden="true" className="h-4 w-4" /></button>
         </div>
       ) : (

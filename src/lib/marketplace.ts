@@ -172,6 +172,26 @@ export const CONDITIONS = ["New", "Like New", "Fair", "Refurbished"] as const;
 export type Category = (typeof CATEGORIES)[number];
 export type ItemCondition = (typeof CONDITIONS)[number];
 
+export const CONDITION_DISPLAY: Record<string, { label: string; description: string }> = {
+  New: { label: "Brand New", description: "Unused, still in box/packaging" },
+  "Like New": { label: "Slightly Used", description: "Barely used, no visible flaws" },
+  Fair: { label: "Used - Good", description: "Normal signs of use, works properly" },
+  Refurbished: { label: "Repaired / Refurbished", description: "Previously fixed or restored to working order" },
+};
+
+export function getConditionLabel(condition: string) {
+  return CONDITION_DISPLAY[condition]?.label ?? condition;
+}
+
+export function getConditionDescription(condition: string) {
+  return CONDITION_DISPLAY[condition]?.description ?? "";
+}
+
+export function getConditionOptionLabel(condition: string) {
+  const display = CONDITION_DISPLAY[condition];
+  return display ? `${display.label} — ${display.description}` : condition;
+}
+
 export function validateCategorySpecifications(
   category: string,
   subcategory: string,

@@ -19,7 +19,7 @@ import {
 } from "lucide-react";
 import { useDeferredValue, useState, type FormEvent } from "react";
 import { ListingCard } from "@/components/marketplace/listing-card";
-import { CATEGORIES, CATEGORY_SUBCATEGORIES, CONDITIONS, type Category, type Listing } from "@/lib/marketplace";
+import { CATEGORIES, CATEGORY_SUBCATEGORIES, CONDITIONS, getConditionOptionLabel, type Category, type Listing } from "@/lib/marketplace";
 
 type CampusFeedProps = {
   listings: Listing[];
@@ -235,7 +235,7 @@ export function CampusFeed({
           <label className="sr-only" htmlFor="condition-filter">Condition</label>
           <select id="condition-filter" className="form-control" value={conditionFilter} onChange={(event) => setConditionFilter(event.target.value)}>
             <option>All conditions</option>
-            {CONDITIONS.map((item) => <option key={item}>{item}</option>)}
+            {CONDITIONS.map((item) => <option key={item} value={item}>{getConditionOptionLabel(item)}</option>)}
           </select>
           <label className="sr-only" htmlFor="minimum-price-filter">Minimum price in Ghana cedis</label>
           <input

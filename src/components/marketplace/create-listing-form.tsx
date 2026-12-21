@@ -14,7 +14,7 @@ import {
   UploadCloud,
   XCircle,
 } from "lucide-react";
-import { ACCOUNT_TYPES, CATEGORIES, CATEGORY_SUBCATEGORIES, CONDITIONS, formatPrice, formatWhatsAppNumber, validateCategorySpecifications, type AccountType, type MarketplacePaymentSettings, type PlanDefinition, type PlanSubscription } from "@/lib/marketplace";
+import { ACCOUNT_TYPES, CATEGORIES, CATEGORY_SUBCATEGORIES, CONDITIONS, formatPrice, formatWhatsAppNumber, getConditionOptionLabel, validateCategorySpecifications, type AccountType, type MarketplacePaymentSettings, type PlanDefinition, type PlanSubscription } from "@/lib/marketplace";
 import { getSupabaseBrowserClient, getSupabaseErrorMessage } from "@/lib/supabase/client";
 import { isMissingContactVisibilityColumn, isMissingListingColumn, isMissingSupabaseTable } from "@/lib/supabase/schema-compat";
 
@@ -514,7 +514,7 @@ export function CreateListingForm({
                   className="form-control"
                 >
                   <option value="" disabled>Choose condition</option>
-                  {CONDITIONS.map((condition) => <option key={condition}>{condition}</option>)}
+                  {CONDITIONS.map((condition) => <option key={condition} value={condition}>{getConditionOptionLabel(condition)}</option>)}
                 </select>
               </div>
             </div>
@@ -563,7 +563,7 @@ export function CreateListingForm({
                             className="form-control"
                           >
                             <option value="" disabled>Choose {field.label.toLowerCase()}</option>
-                            {field.options?.map((option) => <option key={option}>{option}</option>)}
+                            {field.options?.map((option) => <option key={option} value={option}>{field.key === "condition" ? getConditionOptionLabel(option) : option}</option>)}
                           </select>
                         ) : field.type === "textarea" ? (
                           <textarea

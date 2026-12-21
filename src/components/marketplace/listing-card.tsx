@@ -3,7 +3,7 @@
 import Image from "next/image";
 import Link from "next/link";
 import { ArrowUpRight, MessageCircle } from "lucide-react";
-import { formatPrice, getWhatsAppUrl, type Listing } from "@/lib/marketplace";
+import { formatPrice, getConditionDescription, getConditionLabel, getWhatsAppUrl, type Listing } from "@/lib/marketplace";
 
 type ListingCardProps = {
   listing: Listing;
@@ -45,7 +45,7 @@ export function ListingCard({ listing, sellerPhone, sellerArea, loading = "lazy"
         ) : (
           <div className="flex h-full items-center justify-center text-sm text-[#777b71]">Photo coming soon</div>
         )}
-        <span className="absolute left-2 top-2 rounded-sm bg-[#fffefa]/95 px-2 py-1 text-[9px] font-bold uppercase text-[#29372d]">{listing.condition}</span>
+        <span title={getConditionDescription(listing.condition)} aria-label={`${getConditionLabel(listing.condition)}${getConditionDescription(listing.condition) ? ` — ${getConditionDescription(listing.condition)}` : ""}`} className="absolute left-2 top-2 rounded-sm bg-[#fffefa]/95 px-2 py-1 text-[9px] font-bold uppercase text-[#29372d]">{getConditionLabel(listing.condition)}</span>
       </div>
       <div className="listing-card-content">
         <div className="flex items-start justify-between gap-2">

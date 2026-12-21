@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useState, type FormEvent } from "react";
 import { ArrowLeft, CheckCircle2, LoaderCircle, XCircle } from "lucide-react";
-import { CATEGORIES, CATEGORY_SUBCATEGORIES, CONDITIONS, validateCategorySpecifications, type Listing } from "@/lib/marketplace";
+import { CATEGORIES, CATEGORY_SUBCATEGORIES, CONDITIONS, getConditionOptionLabel, validateCategorySpecifications, type Listing } from "@/lib/marketplace";
 import { getSupabaseBrowserClient, getSupabaseErrorMessage } from "@/lib/supabase/client";
 import { isMissingListingColumn } from "@/lib/supabase/schema-compat";
 
@@ -140,7 +140,7 @@ export function EditListingForm({ listing }: { listing: Listing }) {
               }}
               className="form-control"
             >
-              {CONDITIONS.map((item) => <option key={item}>{item}</option>)}
+              {CONDITIONS.map((item) => <option key={item} value={item}>{getConditionOptionLabel(item)}</option>)}
             </select>
           </div>
         </div>
@@ -160,7 +160,7 @@ export function EditListingForm({ listing }: { listing: Listing }) {
                   {field.type === "select" ? (
                     <select id={`edit_spec_${field.key}`} name={`spec_${field.key}`} required={field.required} value={field.key === "condition" ? condition : specifications[field.key] ?? ""} onChange={(event) => { if (field.key === "condition") setCondition(event.target.value); setSpecifications((current) => ({ ...current, [field.key]: event.target.value })); }} className="form-control">
                       <option value="">Choose {field.label.toLowerCase()}</option>
-                      {field.options?.map((option) => <option key={option}>{option}</option>)}
+                      {field.options?.map((option) => <option key={option} value={option}>{field.key === "condition" ? getConditionOptionLabel(option) : option}</option>)}
                     </select>
                   ) : field.type === "textarea" ? (
                     <textarea id={`edit_spec_${field.key}`} name={`spec_${field.key}`} required={field.required} value={specifications[field.key] ?? ""} onChange={(event) => setSpecifications((current) => ({ ...current, [field.key]: event.target.value }))} maxLength={800} rows={3} className="form-control resize-y py-3" />

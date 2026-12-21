@@ -18,6 +18,8 @@ import {
 } from "lucide-react";
 import {
   CATEGORY_SUBCATEGORIES,
+  getConditionDescription,
+  getConditionLabel,
   formatPrice,
   getWhatsAppUrl,
   type ListingWithSeller,
@@ -134,8 +136,11 @@ export function ListingDetail({ listing, isPreview = false }: ListingDetailProps
         <section className="flex min-w-0 flex-col">
           <div className="flex flex-wrap items-center gap-2">
             <span className="bg-[#e8eddf] px-2.5 py-1 text-[11px] font-bold uppercase tracking-[0.09em] text-[#426148]">{listing.category}</span>
-            <span className="border border-[#d5d7cf] px-2.5 py-1 text-[11px] font-semibold text-[#606a61]">{listing.condition}</span>
+            <span className="border border-[#d5d7cf] px-2.5 py-1 text-[11px] font-semibold text-[#606a61]">{getConditionLabel(listing.condition)}</span>
           </div>
+          {getConditionDescription(listing.condition) && (
+            <p className="mt-2 text-xs text-[#747b72]">{getConditionDescription(listing.condition)}</p>
+          )}
           <h1 className="mt-4 font-serif text-3xl leading-tight text-[#203127] sm:text-4xl">{listing.title}</h1>
           <p className="mt-3 text-2xl font-bold text-[#c35335] sm:text-[28px]">{formatPrice(listing.price)}</p>
           <div className="mt-5 flex items-center gap-2 border-y border-[#d9d9ce] py-3 text-xs text-[#747b72]">
@@ -176,7 +181,7 @@ export function ListingDetail({ listing, isPreview = false }: ListingDetailProps
                       {specificationFields.find((field) => field.key === key)?.label
                         ?? key.replaceAll("_", " ").replace(/\b\w/g, (letter) => letter.toUpperCase())}
                     </dt>
-                    <dd className="mt-1 font-semibold text-[#27372d]">{String(value)}</dd>
+                    <dd className="mt-1 font-semibold text-[#27372d]">{key === "condition" ? getConditionLabel(String(value)) : String(value)}</dd>
                   </div>
                 ) : null
               ))}
